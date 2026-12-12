@@ -619,6 +619,9 @@ class TestDeployScript(unittest.TestCase):
         )
         (root / "lib").mkdir()
         (root / "lib" / "adafruit_ntp.mpy").write_bytes(b"fake")
+        (root / "lib" / "adafruit_datetime.mpy").write_bytes(b"fake")
+        (root / "lib" / "adafruit_dateutil").mkdir()
+        (root / "lib" / "adafruit_dateutil" / "zones.txt").write_text("Etc/UTC\n", encoding="utf-8")
 
     def test_deploy_warns_about_legacy_circuitpy_wifi_ssid(self):
         deploy_mod = self._load_deploy()

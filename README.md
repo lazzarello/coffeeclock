@@ -14,8 +14,8 @@ The clock syncs time from NTP over Wi-Fi at startup and then silently in the bac
 ## Load Coffeeclock
 
 1. Copy [settings.example.toml](settings.example.toml) to the root of `CIRCUITPY` as `settings.toml`. If you already have a `settings.toml` there, rename `CIRCUITPY_WIFI_SSID` / `CIRCUITPY_WIFI_PASSWORD` to `WIFI_SSID` / `WIFI_PASSWORD` so CircuitPython does not auto-connect Wi-Fi on every deep-sleep wake. Enter your 2.4 GHz Wi-Fi network and password. Keep the file containing your credentials out of Git.
-2. Adjust any optional settings in `settings.toml`:
-   - `TZ`: Optional IANA time zone (e.g. `"America/Los_Angeles"`) if `adafruit_datetime` and `adafruit_dateutil` are installed in `lib/`.
+2. Adjust any optional settings in `settings.toml` (once the app is installed, you can change settings and reload without redeploying):
+   - `TZ`: IANA time zone (e.g. `"America/Los_Angeles"` for Pacific time with automatic daylight saving changes; example uses `"Etc/UTC"`). If `TZ` is omitted, Coffeeclock uses `UTC_OFFSET_MINUTES` or defaults to UTC.
    - `UTC_OFFSET_MINUTES`: Minutes east of UTC when `TZ` is not set (e.g., `-480` for Pacific standard time, `-420` for Pacific daylight time).
    - `SYNC_INTERVAL_HOURS`: Hours between silent background NTP resyncs (default `12`).
    - `BREW_STEP_MINUTES` and `BREW_RESET_MINUTES`: Default minutes between freshness stages (`20`) and minutes until auto-reset (`80`; `0` disables auto-reset).
@@ -32,7 +32,7 @@ The clock syncs time from NTP over Wi-Fi at startup and then silently in the bac
 
    In Windows PowerShell, use `py -3 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`, then run the same `pip install` command.
 
-4. Run the deploy script with your `CIRCUITPY` mount path. If needed, back up the existing `code.py` first. The script installs `adafruit_ntp` if missing and replaces `code.py`.
+4. Run the deploy script with your `CIRCUITPY` mount path. If needed, back up the existing `code.py` first. The script installs any missing time sync and time zone libraries and replaces `code.py`.
 
    ```sh
    # Linux example

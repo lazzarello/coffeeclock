@@ -3,11 +3,10 @@
 WIFI_SSID = "your-2.4-GHz-network"
 WIFI_PASSWORD = "your-wifi-password"
 
-# Optional IANA time zone (requires adafruit_datetime and adafruit_dateutil in lib/).
-# TZ = "America/Los_Angeles"
-
-# Minutes east of UTC (used when TZ is not set). Pacific time is -480 in winter and -420 in summer.
-UTC_OFFSET_MINUTES = 0
+# IANA time zone, for example "America/Los_Angeles" or "Etc/UTC".
+# If TZ is omitted, UTC_OFFSET_MINUTES is used instead.
+TZ = "Etc/UTC"
+# UTC_OFFSET_MINUTES = 0
 
 # Hours between silent background NTP time syncs (minimum 1).
 SYNC_INTERVAL_HOURS = 12
