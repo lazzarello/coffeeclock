@@ -1,6 +1,8 @@
 # Coffeeclock
 
-Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt and sleeps in ESP32-S2 deep sleep between events. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT` along with a freshness comment. While a brew is active, the MagTag wakes silently (without Wi-Fi) at each configured freshness interval to update the comment and automatically resets back to `PLEASE` once the brew expires. Press the rightmost button (**reset**) at any time to clear the brew time and return to the prompt. The brew time survives deep sleep and is cleared on a full power cycle or hardware reset.
+Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt and sleeps in ESP32-S2 deep sleep between events. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT` along with a freshness comment. While a brew is active, the MagTag wakes silently (without Wi-Fi) at each configured freshness interval to update the comment and automatically returns to the idle prompt once the brew expires. Press the rightmost button (**reset**) at any time to clear the brew time and return to the prompt. The brew time survives deep sleep and is cleared on a full power cycle or hardware reset.
+
+The footer only shows a battery indicator when the estimated charge is below 20%: `battery < 20%`, or `battery < 10%` at the 10% threshold and below. At 10% or below, the idle prompt also changes to `RECHARGE ME`; active brew screens still show the brew time and freshness. Battery readings update on existing wakes, so charging does not add extra wakeups or update the display immediately. If a reading is unavailable, the indicator is hidden.
 
 The clock syncs time from NTP over Wi-Fi at startup and then silently in the background every `SYNC_INTERVAL_HOURS` (default `12` hours) with zero display refresh. Wi-Fi is powered down immediately after each sync, and after the first sync the clock keeps working during Wi-Fi outages. Routine screen updates use SSD1680 fast OTP monochrome refreshes (`board.DISPLAY.update_refresh_mode`) with an automatic full clean monochrome refresh every 10 updates.
 
@@ -44,7 +46,7 @@ The clock syncs time from NTP over Wi-Fi at startup and then silently in the bac
 
    On Windows, use `python deploy.py E:\` in PowerShell, substituting the actual drive letter. If your mount path differs, pass the path shown by your file manager.
 
-5. CircuitPython normally reloads after the copy. Once `PLEASE` appears, press **set** (leftmost button) to verify `BREWED AT HH:MM` and the freshness message appear with minimal flash, watch it step through the configured intervals and auto-reset, and test **reset** (rightmost button). If the display stays on the previous app, safely eject `CIRCUITPY` and press **RESET** once.
+5. CircuitPython normally reloads after the copy. Once `PLEASE` (or `RECHARGE ME` if the battery is low) appears, press **set** (leftmost button) to verify `BREWED AT HH:MM` and the freshness message appear with minimal flash, watch it step through the configured intervals and auto-reset, and test **reset** (rightmost button). If the display stays on the previous app, safely eject `CIRCUITPY` and press **RESET** once.
 6. Unplug USB and run on LiPo battery for true ~250 µA hardware deep sleep (while connected to a computer over USB, CircuitPython uses simulated deep sleep so the drive and serial console remain accessible).
 
 ## Check the serial console

@@ -43,6 +43,7 @@ class _FakeHarness:
         self.wifi_connects = 0
         self.wifi_enabled = False
         self.wifi_connected = False
+        self.battery_volts = 4.2
         self.button_values = {"BUTTON_A": True, "BUTTON_D": True}
         self.queued_events = []
         self.refresh_log = []
@@ -100,6 +101,27 @@ class _FakeHarness:
         board_mod = types.ModuleType("board")
         board_mod.BUTTON_A = _Pin("BUTTON_A")
         board_mod.BUTTON_D = _Pin("BUTTON_D")
+        board_mod.BATTERY = _Pin("BATTERY")
+
+        analogio_mod = types.ModuleType("analogio")
+
+        class AnalogIn:
+            def __init__(self, pin):
+                assert pin is board_mod.BATTERY
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+            @property
+            def value(self):
+                if harness.battery_volts is None:
+                    raise OSError("battery ADC unavailable")
+                return round(harness.battery_volts * 65535 / 6.6)
+
+        analogio_mod.AnalogIn = AnalogIn
 
         class FakeBoardDisplay:
             def __init__(self):
@@ -322,6 +344,7 @@ class _FakeHarness:
             "alarm": alarm_mod,
             "alarm.pin": alarm_pin_mod,
             "alarm.time": alarm_time_mod,
+            "analogio": analogio_mod,
             "board": board_mod,
             "digitalio": digitalio_mod,
             "displayio": displayio_mod,
@@ -454,6 +477,7 @@ class TestCoffeeclockConfigAndState(unittest.TestCase):
             "has_brew": True,
             "display_valid": True,
             "rendered_stage": 2,
+            "rendered_battery": 20,
             "brewed_at": 1_700_000_123,
             "last_sync_at": 1_700_000_000,
             "next_sync_at": 1_700_043_200,
@@ -487,6 +511,7 @@ class TestCoffeeclockLifecycle(unittest.TestCase):
         self.assertEqual(len(self.h.refresh_log), 1)
         self.assertEqual(self.h.refresh_log[0]["start"], self.mod.MONO_FULL_START_SEQUENCE)
         self.assertIn("PLEASE", self.h.refresh_log[0]["texts"])
+        self.assertFalse(any(text.startswith("battery <") for text in self.h.refresh_log[0]["texts"]))
         self.assertEqual(self.h.sleep_duration(), 12 * 3600 + 1)
 
         # 2. 12h silent TimeAlarm wake while idle -> NTP sync, ZERO display refresh
@@ -542,6 +567,50 @@ class TestCoffeeclockLifecycle(unittest.TestCase):
         before = len(self.h.refresh_log)
         self.h.run_wake(self.mod, self.env, wake_alarm=self._pin_alarm(self.h._modules["board"].BUTTON_D))
         self.assertEqual(len(self.h.refresh_log), before)
+
+    def test_low_battery_on_brew_and_reset_then_recovery_while_idle(self):
+        self.h.run_wake(self.mod, self.env)
+        board = self.h._modules["board"]
+        # Dropping within the hidden range doesn't trigger a redraw.
+        before = len(self.h.refresh_log)
+        self.h.battery_volts = 3.70
+        self.h.run_wake(self.mod, self.env, wake_alarm=self._pin_alarm(board.BUTTON_D))
+        self.assertEqual(len(self.h.refresh_log), before)
+
+        self.h.battery_volts = 3.60
+        self.h.run_wake(self.mod, self.env, wake_alarm=self._pin_alarm(board.BUTTON_D))
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("PLEASE", texts)
+        self.assertIn("battery < 20%", texts)
+
+        self.h.battery_volts = 3.54
+        self.h.run_wake(self.mod, self.env, wake_alarm=self._pin_alarm(board.BUTTON_A))
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("BREWED AT", texts)
+        self.assertIn("battery < 10%", texts)
+        self.assertNotIn("RECHARGE ME", texts)
+
+        self.h.run_wake(self.mod, self.env, wake_alarm=self._pin_alarm(board.BUTTON_D))
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("RECHARGE ME", texts)
+        self.assertIn("battery < 10%", texts)
+        self.assertNotIn("PLEASE", texts)
+
+        before = len(self.h.refresh_log)
+        self.h.battery_volts = 4.2
+        self.h.now += self.h.sleep_duration()
+        self.h.run_wake(self.mod, self.env, wake_alarm=self._time_alarm())
+        self.assertEqual(len(self.h.refresh_log), before + 1)
+        self.assertIn("PLEASE", self.h.refresh_log[-1]["texts"])
+        self.assertFalse(any(text.startswith("battery <") for text in self.h.refresh_log[-1]["texts"]))
+
+    def test_unavailable_battery_reading_keeps_normal_prompt(self):
+        self.h.battery_volts = None
+        self.h.run_wake(self.mod, self.env)
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("PLEASE", texts)
+        self.assertFalse(any(text.startswith("battery <") for text in texts))
+        self.assertIsNone(self.mod.load_state(object())["rendered_battery"])
 
     def test_initial_sync_failure_backoff_and_recovery(self):
         self.h.ntp_should_fail = True

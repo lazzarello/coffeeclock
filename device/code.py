@@ -3,6 +3,7 @@ import struct
 import time
 
 import alarm
+import analogio
 import board
 import digitalio
 import displayio
@@ -32,6 +33,13 @@ DEFAULT_BREW_STAGE_TEXTS = (
     "bold choice - time for a fresh pot?",
 )
 DEFAULT_IDLE_TITLE = "PLEASE"
+LOW_BATTERY_TITLE = "RECHARGE ME"
+RECHARGE_PERCENT = 10
+BATTERY_DISPLAY_PERCENT = 20
+# Approximate single-cell LiPo voltages at 10% and 20%.
+RECHARGE_VOLTAGE = 3.55
+BATTERY_DISPLAY_VOLTAGE = 3.69
+BATTERY_HIDDEN = 255
 DEFAULT_IDLE_SUBTITLE = "press left button when you brew"
 DEFAULT_BREWED_TITLE = "BREWED AT"
 DEFAULT_REFRESH_MODE = "fast"
@@ -42,10 +50,10 @@ INIT_RETRY_BACKOFF = (60, 120, 300, 600, 900)
 BG_RETRY_BACKOFF = (900, 1800, 3600, 7200)
 BUTTON_RELEASE_TIMEOUT = 5.0
 
-STATE_FORMAT = "<2sBBBIIIB"
+STATE_FORMAT = "<2sBBBIIIBB"
 STATE_SIZE = struct.calcsize(STATE_FORMAT)
 STATE_MAGIC = b"CC"
-STATE_VERSION = 1
+STATE_VERSION = 3
 FLAG_SYNCED = 1 << 0
 FLAG_HAS_BREW = 1 << 1
 FLAG_DISPLAY_VALID = 1 << 2
@@ -179,12 +187,26 @@ def load_config():
     }
 
 
+def read_battery_band():
+    try:
+        with analogio.AnalogIn(board.BATTERY) as battery:
+            # The MagTag divides the battery voltage by two before the ADC.
+            volts = battery.value * (3.3 * 2 / 65535)
+    except (AttributeError, OSError, RuntimeError, ValueError) as error:
+        log("Battery reading unavailable:", error)
+        return None
+    if not 2.5 <= volts < BATTERY_DISPLAY_VOLTAGE:
+        return None
+    return RECHARGE_PERCENT if volts <= RECHARGE_VOLTAGE else BATTERY_DISPLAY_PERCENT
+
+
 def default_state():
     return {
         "synced": False,
         "has_brew": False,
         "display_valid": False,
         "rendered_stage": STAGE_NONE,
+        "rendered_battery": None,
         "brewed_at": 0,
         "last_sync_at": 0,
         "next_sync_at": 0,
@@ -199,9 +221,10 @@ def load_state(wake_alarm):
     raw = bytes(alarm.sleep_memory[:STATE_SIZE])
     if len(raw) < STATE_SIZE:
         return default_state()
-    magic, version, flags, rendered_stage, brewed_at, last_sync_at, next_sync_at, counters = (
-        struct.unpack(STATE_FORMAT, raw)
-    )
+    (
+        magic, version, flags, rendered_stage, brewed_at, last_sync_at, next_sync_at,
+        counters, battery,
+    ) = struct.unpack(STATE_FORMAT, raw)
     if magic != STATE_MAGIC or version != STATE_VERSION:
         return default_state()
     return {
@@ -209,6 +232,7 @@ def load_state(wake_alarm):
         "has_brew": bool(flags & FLAG_HAS_BREW),
         "display_valid": bool(flags & FLAG_DISPLAY_VALID),
         "rendered_stage": rendered_stage,
+        "rendered_battery": None if battery == BATTERY_HIDDEN else battery,
         "brewed_at": brewed_at,
         "last_sync_at": last_sync_at,
         "next_sync_at": next_sync_at,
@@ -236,6 +260,7 @@ def save_state(state):
         max(0, int(state["last_sync_at"])) & 0xFFFFFFFF,
         max(0, int(state["next_sync_at"])) & 0xFFFFFFFF,
         counters,
+        BATTERY_HIDDEN if state["rendered_battery"] is None else state["rendered_battery"],
     )
     alarm.sleep_memory[:STATE_SIZE] = packed
 
@@ -321,7 +346,7 @@ def add_button_hint(parent, text, x):
     add_label(parent, text, 1, x + 9, 119, anchor_x=0)
 
 
-def build_ui(config):
+def build_ui(config, battery_band=None):
     group = displayio.Group()
     background = displayio.Bitmap(DISPLAY_WIDTH, DISPLAY_HEIGHT, 1)
     palette = displayio.Palette(1)
@@ -332,7 +357,10 @@ def build_ui(config):
     message = add_label(group, "", 1, center_x, DISPLAY_HEIGHT // 2)
 
     idle = displayio.Group()
-    add_label(idle, config["idle_title"], 6, center_x, 40)
+    if battery_band == RECHARGE_PERCENT:
+        add_label(idle, LOW_BATTERY_TITLE, 4, center_x, 40)
+    else:
+        add_label(idle, config["idle_title"], 6, center_x, 40)
     add_label(idle, config["idle_subtitle"], 1, center_x, 87)
     group.append(idle)
 
@@ -346,6 +374,8 @@ def build_ui(config):
     # Match the button columns in HARDWARE.md.
     add_button_hint(footer, "set", 24)
     add_button_hint(footer, "reset", 243)
+    if battery_band is not None:
+        add_label(footer, f"battery < {battery_band}%", 1, center_x, 119)
     group.append(footer)
 
     return {
@@ -423,8 +453,8 @@ def render_status(text, scale, config):
     _refresh_display(ui, config["refresh_mode"], use_fast=False)
 
 
-def render_screen(target_screen, config, use_fast, ignore_pin=None):
-    ui = build_ui(config)
+def render_screen(target_screen, config, battery_band, use_fast, ignore_pin=None):
+    ui = build_ui(config, battery_band)
     apply_screen(ui, target_screen, config)
     return _refresh_display(ui, config["refresh_mode"], use_fast=use_fast, ignore_pin=ignore_pin)
 
@@ -533,9 +563,11 @@ def run():
                 state["brewed_at"] = 0
                 target = (False, 0, STAGE_NONE)
                 ignore_pin = None
-            render_screen(target, config, use_fast=False, ignore_pin=ignore_pin)
+            battery_band = read_battery_band()
+            render_screen(target, config, battery_band, use_fast=False, ignore_pin=ignore_pin)
             state["display_valid"] = True
             state["rendered_stage"] = target[2]
+            state["rendered_battery"] = battery_band
             state["fast_refresh_count"] = 0
             next_wake_at = state["next_sync_at"]
             if state["has_brew"]:
@@ -569,6 +601,7 @@ def run():
             state["sync_failures"] = min(15, state["sync_failures"] + 1)
             state["next_sync_at"] = now + backoff
 
+    battery_band = read_battery_band()
     while True:
         ignore_pin = pending_pin
         if pending_pin == board.BUTTON_A:
@@ -592,6 +625,7 @@ def run():
 
         needs_draw = (
             not state["display_valid"]
+            or battery_band != state["rendered_battery"]
             or screen_signature(target_screen, config) != screen_signature(prev_screen, config)
         )
         if needs_draw:
@@ -602,10 +636,11 @@ def run():
             )
             log("Drawing:", screen_signature(target_screen, config), "fast:", use_fast)
             follow_up_pin = render_screen(
-                target_screen, config, use_fast=use_fast, ignore_pin=ignore_pin
+                target_screen, config, battery_band, use_fast=use_fast, ignore_pin=ignore_pin
             )
             state["display_valid"] = True
             state["rendered_stage"] = target_screen[2]
+            state["rendered_battery"] = battery_band
             if use_fast:
                 state["fast_refresh_count"] += 1
             else:
