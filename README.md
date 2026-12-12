@@ -1,8 +1,8 @@
 # Coffeeclock
 
-Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT`. Press the rightmost button (**reset**) to clear the brew time and return to the prompt. Both screens show the current time in the footer in 24-hour `HH:MM`. The brew time is cleared when the device restarts.
+Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt and sleeps in ESP32-S2 deep sleep between events. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT` along with a freshness comment. While a brew is active, the MagTag wakes silently (without Wi-Fi) at each configured freshness interval to update the comment and automatically resets back to `PLEASE` once the brew expires. Press the rightmost button (**reset**) at any time to clear the brew time and return to the prompt. The brew time survives deep sleep and is cleared on a full power cycle or hardware reset.
 
-The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about once an hour. After the first successful sync, it keeps running during Wi-Fi outages. The e-paper display refreshes at minute changes and shows button presses as soon as the panel is ready.
+The clock syncs time from NTP over Wi-Fi at startup and then silently in the background every `SYNC_INTERVAL_HOURS` (default `12` hours) with zero display refresh. Wi-Fi is powered down immediately after each sync, and after the first sync the clock keeps working during Wi-Fi outages. Routine screen updates use SSD1680 fast OTP monochrome refreshes (`board.DISPLAY.update_refresh_mode`) with an automatic full clean monochrome refresh every 10 updates.
 
 ## Connect and flash CircuitPython
 
@@ -13,8 +13,15 @@ The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about 
 
 ## Load Coffeeclock
 
-1. Copy [settings.example.toml](settings.example.toml) to the root of `CIRCUITPY` as `settings.toml`. If you already have a settings file there, add or edit the relevant keys. Enter your 2.4 GHz Wi-Fi network and password. Keep the file containing your credentials out of Git.
-2. Leave `UTC_OFFSET_MINUTES = 0` for UTC, or set it to your local offset in minutes. For example, Pacific time uses `-480` during standard time and `-420` during daylight time. Update the setting when your local offset changes.
+1. Copy [settings.example.toml](settings.example.toml) to the root of `CIRCUITPY` as `settings.toml`. If you already have a `settings.toml` there, rename `CIRCUITPY_WIFI_SSID` / `CIRCUITPY_WIFI_PASSWORD` to `WIFI_SSID` / `WIFI_PASSWORD` so CircuitPython does not auto-connect Wi-Fi on every deep-sleep wake. Enter your 2.4 GHz Wi-Fi network and password. Keep the file containing your credentials out of Git.
+2. Adjust any optional settings in `settings.toml`:
+   - `TZ`: Optional IANA time zone (e.g. `"America/Los_Angeles"`) if `adafruit_datetime` and `adafruit_dateutil` are installed in `lib/`.
+   - `UTC_OFFSET_MINUTES`: Minutes east of UTC when `TZ` is not set (e.g., `-480` for Pacific standard time, `-420` for Pacific daylight time).
+   - `SYNC_INTERVAL_HOURS`: Hours between silent background NTP resyncs (default `12`).
+   - `BREW_STEP_MINUTES` and `BREW_RESET_MINUTES`: Default minutes between freshness stages (`20`) and minutes until auto-reset (`80`; `0` disables auto-reset).
+   - `BREW_STAGE_1_MINUTES` / `BREW_STAGE_1_TEXT` (and `2`, `3`, ...): Custom freshness messages and minute offsets. Omit `_MINUTES` to space stages by `BREW_STEP_MINUTES`.
+   - `IDLE_TITLE`, `IDLE_SUBTITLE`, `BREWED_TITLE`: Optional custom prompt/header labels.
+   - `DISPLAY_REFRESH_MODE`: `"fast"` (default, fast SSD1680 OTP monochrome with periodic full clears), `"mono"` (standard full monochrome), or `"standard"` (stock `board.DISPLAY`).
 3. From the project directory, install Circup on the computer. With Python 3.10 or newer, you can use a virtual environment. [Circup documentation](https://docs.circuitpython.org/projects/circup/en/stable/)
 
    ```sh
@@ -37,8 +44,9 @@ The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about 
 
    On Windows, use `python deploy.py E:\` in PowerShell, substituting the actual drive letter. If your mount path differs, pass the path shown by your file manager.
 
-5. CircuitPython normally reloads after the copy. Once the time appears, watch it roll over at the next minute. If the display stays on the previous app, safely eject `CIRCUITPY` and press **RESET** once. The clock can run from USB power after setup.
+5. CircuitPython normally reloads after the copy. Once `PLEASE` appears, press **set** (leftmost button) to verify `BREWED AT HH:MM` and the freshness message appear with minimal flash, watch it step through the configured intervals and auto-reset, and test **reset** (rightmost button). If the display stays on the previous app, safely eject `CIRCUITPY` and press **RESET** once.
+6. Unplug USB and run on LiPo battery for true ~250 µA hardware deep sleep (while connected to a computer over USB, CircuitPython uses simulated deep sleep so the drive and serial console remain accessible).
 
 ## Check the serial console
 
-If the display says `Waiting for network time`, verify the Wi-Fi settings and that the board can reach NTP servers over UDP port 123. CircuitPython exposes a USB serial console at 115200 baud. On Linux it commonly appears as `/dev/ttyACM0`, on macOS as `/dev/cu.usbmodem*`, and on Windows as a `COM` port. Open that port with a serial terminal to see sync messages and errors. [Adafruit's serial console guide](https://learn.adafruit.com/adafruit-magtag/connecting-to-the-serial-console)
+If the display says `Waiting for network time`, verify the Wi-Fi settings and that the board can reach NTP servers over UDP port 123 (pressing either button triggers an immediate retry). CircuitPython exposes a USB serial console at 115200 baud. On Linux it commonly appears as `/dev/ttyACM0`, on macOS as `/dev/cu.usbmodem*`, and on Windows as a `COM` port. Open that port with a serial terminal to see sync messages, sleep durations, and errors. [Adafruit's serial console guide](https://learn.adafruit.com/adafruit-magtag/connecting-to-the-serial-console)

@@ -47,8 +47,19 @@ def deploy(drive):
             staged.unlink(missing_ok=True)
 
     print(f"Deployed Coffeeclock to {drive / 'code.py'}.")
-    if not (drive / "settings.toml").is_file():
+    settings_path = drive / "settings.toml"
+    if not settings_path.is_file():
         print("Copy settings.example.toml to the drive as settings.toml and set your Wi-Fi details.")
+    else:
+        settings_text = settings_path.read_text(encoding="utf-8", errors="ignore")
+        has_wifi_ssid = re.search(r"^\s*WIFI_SSID\s*=", settings_text, re.MULTILINE)
+        has_cp_ssid = re.search(r"^\s*CIRCUITPY_WIFI_SSID\s*=", settings_text, re.MULTILINE)
+        if has_cp_ssid and not has_wifi_ssid:
+            print(
+                "Note: settings.toml still uses CIRCUITPY_WIFI_SSID. Rename CIRCUITPY_WIFI_SSID "
+                "and CIRCUITPY_WIFI_PASSWORD to WIFI_SSID and WIFI_PASSWORD so CircuitPython does "
+                "not auto-connect to Wi-Fi on every deep-sleep wake."
+            )
 
 
 def main():

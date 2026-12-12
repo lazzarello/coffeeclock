@@ -1,5 +1,36 @@
-CIRCUITPY_WIFI_SSID = "your-2.4-GHz-network"
-CIRCUITPY_WIFI_PASSWORD = "your-wifi-password"
+# Use WIFI_SSID / WIFI_PASSWORD (not CIRCUITPY_WIFI_*) so CircuitPython does not
+# auto-connect to Wi-Fi on every wake from deep sleep.
+WIFI_SSID = "your-2.4-GHz-network"
+WIFI_PASSWORD = "your-wifi-password"
 
-# Minutes east of UTC. Pacific time is -480 in winter and -420 in summer.
+# Optional IANA time zone (requires adafruit_datetime and adafruit_dateutil in lib/).
+# TZ = "America/Los_Angeles"
+
+# Minutes east of UTC (used when TZ is not set). Pacific time is -480 in winter and -420 in summer.
 UTC_OFFSET_MINUTES = 0
+
+# Hours between silent background NTP time syncs (minimum 1).
+SYNC_INTERVAL_HOURS = 12
+
+# Minutes between freshness stages and minutes until auto-reset (0 disables auto-reset).
+BREW_STEP_MINUTES = 20
+BREW_RESET_MINUTES = 80
+
+# Optional freshness stages shown beneath the brew time (sequential 1, 2, 3, ...).
+# Omit a stage's _MINUTES key to space it automatically by (N - 1) * BREW_STEP_MINUTES.
+BREW_STAGE_1_MINUTES = 0
+BREW_STAGE_1_TEXT = "fresh & hot - peak flavor"
+BREW_STAGE_2_MINUTES = 20
+BREW_STAGE_2_TEXT = "still cozy - tasting notes intact"
+BREW_STAGE_3_MINUTES = 40
+BREW_STAGE_3_TEXT = "getting questionable..."
+BREW_STAGE_4_MINUTES = 60
+BREW_STAGE_4_TEXT = "bold choice - time for a fresh pot?"
+
+# Optional prompt and header labels.
+# IDLE_TITLE = "PLEASE"
+# IDLE_SUBTITLE = "press left button when you brew"
+# BREWED_TITLE = "BREWED AT"
+
+# E-paper refresh mode: "fast" (low-flash monochrome), "mono" (full monochrome), or "standard".
+DISPLAY_REFRESH_MODE = "fast"
