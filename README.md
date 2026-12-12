@@ -1,6 +1,8 @@
 # Coffeeclock
 
-Coffeeclock displays the current time in 24-hour `HH:MM` on the Adafruit MagTag 2025 Edition (SSD1680). It gets the time from NTP over Wi-Fi at startup, refreshes the e-paper display at each minute change, and resynchronizes the board's clock about once an hour. After the first successful sync, the clock keeps running during Wi-Fi outages.
+Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT`. Press the rightmost button (**reset**) to clear the brew time and return to the prompt. Both screens show the current time in the footer in 24-hour `HH:MM`. The brew time is cleared when the device restarts.
+
+The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about once an hour. After the first successful sync, it keeps running during Wi-Fi outages. The e-paper display refreshes at minute changes and shows button presses as soon as the panel is ready.
 
 ## Connect and flash CircuitPython
 
