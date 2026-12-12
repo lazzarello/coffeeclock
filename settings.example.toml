@@ -31,5 +31,10 @@ BREW_STAGE_4_TEXT = "bold choice - time for a fresh pot?"
 # IDLE_SUBTITLE = "press left button when you brew"
 # BREWED_TITLE = "BREWED AT"
 
+# Show the battery footer below this percentage (0 hides it, 100 always shows it).
+BATTERY_DISPLAY_PERCENT = 20
+# Show RECHARGE ME on the idle screen at or below this percentage.
+BATTERY_RECHARGE_PERCENT = 10
+
 # E-paper refresh mode: "fast" (low-flash monochrome), "mono" (full monochrome), or "standard".
 DISPLAY_REFRESH_MODE = "fast"

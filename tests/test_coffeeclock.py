@@ -425,6 +425,8 @@ class TestCoffeeclockConfigAndState(unittest.TestCase):
         self.assertEqual([s[0] for s in cfg["stages"]], [0, 1200, 2400, 3600])
         self.assertEqual(cfg["reset_seconds"], 4800)
         self.assertEqual(cfg["refresh_mode"], "fast")
+        self.assertEqual(cfg["battery_display_percent"], 20)
+        self.assertEqual(cfg["battery_recharge_percent"], 10)
         self.assertIn("rename CIRCUITPY_WIFI_SSID", buf.getvalue())
 
     def test_custom_messages_non_uniform_times_and_no_auto_reset(self):
@@ -463,6 +465,8 @@ class TestCoffeeclockConfigAndState(unittest.TestCase):
             "SYNC_INTERVAL_HOURS": "0",
             "BREW_STEP_MINUTES": "not-an-int",
             "DISPLAY_REFRESH_MODE": "turbo",
+            "BATTERY_DISPLAY_PERCENT": "101",
+            "BATTERY_RECHARGE_PERCENT": "-1",
         }
         buf = io.StringIO()
         with mock.patch.dict(os.environ, env, clear=True), redirect_stdout(buf):
@@ -470,6 +474,8 @@ class TestCoffeeclockConfigAndState(unittest.TestCase):
         self.assertEqual(cfg["sync_interval"], 12 * 3600)
         self.assertEqual(cfg["brew_step_minutes"], 20)
         self.assertEqual(cfg["refresh_mode"], "fast")
+        self.assertEqual(cfg["battery_display_percent"], 20)
+        self.assertEqual(cfg["battery_recharge_percent"], 10)
 
     def test_sleep_memory_roundtrip_and_cold_boot_reset(self):
         state = {
@@ -604,13 +610,31 @@ class TestCoffeeclockLifecycle(unittest.TestCase):
         self.assertIn("PLEASE", self.h.refresh_log[-1]["texts"])
         self.assertFalse(any(text.startswith("battery <") for text in self.h.refresh_log[-1]["texts"]))
 
+    def test_configurable_display_and_recharge_thresholds(self):
+        env = dict(self.env, BATTERY_DISPLAY_PERCENT="100", BATTERY_RECHARGE_PERCENT="30")
+        self.h.run_wake(self.mod, env)
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("battery < 100%", texts)
+        self.assertIn("PLEASE", texts)
+
+        self.h.battery_volts = 3.72  # Between 20% and 30%.
+        self.h.run_wake(self.mod, env, wake_alarm=self._time_alarm())
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("battery < 30%", texts)
+        self.assertIn("RECHARGE ME", texts)
+
+        self.h.run_wake(self.mod, dict(env, BATTERY_DISPLAY_PERCENT="0"), wake_alarm=self._time_alarm())
+        texts = self.h.refresh_log[-1]["texts"]
+        self.assertIn("RECHARGE ME", texts)
+        self.assertFalse(any(text.startswith("battery <") for text in texts))
+
     def test_unavailable_battery_reading_keeps_normal_prompt(self):
         self.h.battery_volts = None
         self.h.run_wake(self.mod, self.env)
         texts = self.h.refresh_log[-1]["texts"]
         self.assertIn("PLEASE", texts)
         self.assertFalse(any(text.startswith("battery <") for text in texts))
-        self.assertIsNone(self.mod.load_state(object())["rendered_battery"])
+        self.assertEqual(self.mod.load_state(object())["rendered_battery"], 0)
 
     def test_initial_sync_failure_backoff_and_recovery(self):
         self.h.ntp_should_fail = True

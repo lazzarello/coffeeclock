@@ -2,7 +2,7 @@
 
 Coffeeclock shows when you brewed your coffee on the Adafruit MagTag 2025 Edition (SSD1680). It starts with a `PLEASE` prompt and sleeps in ESP32-S2 deep sleep between events. Press the leftmost button (**set**) when you brew to record the time and show it under `BREWED AT` along with a freshness comment. While a brew is active, the MagTag wakes silently (without Wi-Fi) at each configured freshness interval to update the comment and automatically returns to the idle prompt once the brew expires. Press the rightmost button (**reset**) at any time to clear the brew time and return to the prompt. The brew time survives deep sleep and is cleared on a full power cycle or hardware reset.
 
-The footer only shows a battery indicator when the estimated charge is below 20%: `battery < 20%`, or `battery < 10%` at the 10% threshold and below. At 10% or below, the idle prompt also changes to `RECHARGE ME`; active brew screens still show the brew time and freshness. Battery readings update on existing wakes, so charging does not add extra wakeups or update the display immediately. If a reading is unavailable, the indicator is hidden.
+By default, the footer only shows a battery indicator when the estimated charge is below 20%: `battery < 20%`, or `battery < 10%` at the 10% threshold and below. At 10% or below, the idle prompt also changes to `RECHARGE ME`; active brew screens still show the brew time and freshness. Both thresholds are configurable. Battery readings update on existing wakes, so charging does not add extra wakeups or update the display immediately. If a reading is unavailable, the indicator is hidden.
 
 The clock syncs time from NTP over Wi-Fi at startup and then silently in the background every `SYNC_INTERVAL_HOURS` (default `12` hours) with zero display refresh. Wi-Fi is powered down immediately after each sync, and after the first sync the clock keeps working during Wi-Fi outages. Routine screen updates use SSD1680 fast OTP monochrome refreshes (`board.DISPLAY.update_refresh_mode`) with an automatic full clean monochrome refresh every 10 updates.
 
@@ -23,6 +23,8 @@ The clock syncs time from NTP over Wi-Fi at startup and then silently in the bac
    - `BREW_STEP_MINUTES` and `BREW_RESET_MINUTES`: Default minutes between freshness stages (`20`) and minutes until auto-reset (`80`; `0` disables auto-reset).
    - `BREW_STAGE_1_MINUTES` / `BREW_STAGE_1_TEXT` (and `2`, `3`, ...): Custom freshness messages and minute offsets. Omit `_MINUTES` to space stages by `BREW_STEP_MINUTES`.
    - `IDLE_TITLE`, `IDLE_SUBTITLE`, `BREWED_TITLE`: Optional custom prompt/header labels.
+   - `BATTERY_DISPLAY_PERCENT`: Show the battery footer below this estimated percentage (default `20`). Use `100` to show the estimate whenever a reading is available, or `0` to hide it.
+   - `BATTERY_RECHARGE_PERCENT`: Show `RECHARGE ME` on the idle screen at or below this estimated percentage (default `10`).
    - `DISPLAY_REFRESH_MODE`: `"fast"` (default, fast SSD1680 OTP monochrome with periodic full clears), `"mono"` (standard full monochrome), or `"standard"` (stock `board.DISPLAY`).
 3. From the project directory, install Circup on the computer. With Python 3.10 or newer, you can use a virtual environment. [Circup documentation](https://docs.circuitpython.org/projects/circup/en/stable/)
 
