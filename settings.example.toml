@@ -1,5 +1,5 @@
 CIRCUITPY_WIFI_SSID = "your-2.4-GHz-network"
 CIRCUITPY_WIFI_PASSWORD = "your-wifi-password"
 
-# Minutes east of UTC. Pacific time is -480 in winter and -420 in summer.
-UTC_OFFSET_MINUTES = 0
+# IANA time zone, for example "America/Los_Angeles" or "Etc/UTC".
+TZ = "Etc/UTC"

@@ -14,7 +14,7 @@ The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about 
 ## Load Coffeeclock
 
 1. Copy [settings.example.toml](settings.example.toml) to the root of `CIRCUITPY` as `settings.toml`. If you already have a settings file there, add or edit the relevant keys. Enter your 2.4 GHz Wi-Fi network and password. Keep the file containing your credentials out of Git.
-2. Leave `UTC_OFFSET_MINUTES = 0` for UTC, or set it to your local offset in minutes. For example, Pacific time uses `-480` during standard time and `-420` during daylight time. Update the setting when your local offset changes.
+2. Set `TZ` in `settings.toml` to your IANA time zone, for example `TZ = "America/Los_Angeles"` for Pacific time with automatic daylight saving changes. The example file uses `Etc/UTC`. If `TZ` is omitted, Coffeeclock uses the existing `UTC_OFFSET_MINUTES` setting or defaults to UTC. Once the app is installed, you can change `TZ` and reload without redeploying.
 3. From the project directory, install Circup on the computer. With Python 3.10 or newer, you can use a virtual environment. [Circup documentation](https://docs.circuitpython.org/projects/circup/en/stable/)
 
    ```sh
@@ -25,7 +25,7 @@ The clock gets the time from NTP over Wi-Fi at startup and resynchronizes about 
 
    In Windows PowerShell, use `py -3 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`, then run the same `pip install` command.
 
-4. Run the deploy script with your `CIRCUITPY` mount path. If needed, back up the existing `code.py` first. The script installs `adafruit_ntp` if missing and replaces `code.py`.
+4. Run the deploy script with your `CIRCUITPY` mount path. If needed, back up the existing `code.py` first. The script installs any missing time sync and time zone libraries and replaces `code.py`.
 
    ```sh
    # Linux example

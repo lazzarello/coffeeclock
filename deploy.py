@@ -11,6 +11,11 @@ from tempfile import NamedTemporaryFile
 
 SOURCE = Path(__file__).resolve().parent / "device" / "code.py"
 BOARD_ID = "adafruit_magtag_2.9_grayscale"
+LIBRARY_FILES = {
+    "adafruit_ntp": ("adafruit_ntp.mpy", "adafruit_ntp.py"),
+    "adafruit_datetime": ("adafruit_datetime.mpy", "adafruit_datetime.py"),
+    "adafruit_dateutil": ("adafruit_dateutil/zones.txt",),
+}
 
 
 def deploy(drive):
@@ -25,14 +30,19 @@ def deploy(drive):
         raise ValueError("Install stable CircuitPython 10 or later before deploying.")
 
     lib = drive / "lib"
-    ntp_files = [lib / "adafruit_ntp.mpy", lib / "adafruit_ntp.py"]
-    if not any(path.is_file() for path in ntp_files):
+    missing = [
+        library
+        for library, files in LIBRARY_FILES.items()
+        if not any((lib / file).is_file() for file in files)
+    ]
+    if missing:
         try:
-            subprocess.run(["circup", "--path", str(drive), "install", "adafruit_ntp"], check=True)
+            subprocess.run(["circup", "--path", str(drive), "install", "--upgrade", *missing], check=True)
         except FileNotFoundError:
             raise ValueError("Install Circup with python -m pip install circup, then retry.") from None
-        if not any(path.is_file() for path in ntp_files):
-            raise ValueError("Circup completed without installing adafruit_ntp.")
+        for library in missing:
+            if not any((lib / file).is_file() for file in LIBRARY_FILES[library]):
+                raise ValueError(f"Circup completed without installing {library}.")
 
     app = SOURCE.read_bytes()
     with NamedTemporaryFile(dir=drive, prefix="coffeeclock-", suffix=".tmp", delete=False) as file:

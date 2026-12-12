@@ -10,6 +10,8 @@ import socketpool
 import supervisor
 import terminalio
 import wifi
+from adafruit_datetime import datetime
+from adafruit_dateutil import tz
 from adafruit_display_text import label
 
 
@@ -88,7 +90,11 @@ def show_status(text, scale):
     display.refresh()
 
 
-def format_time(timestamp, offset_seconds):
+def format_time(timestamp, zone, offset_seconds):
+    if zone is not None:
+        utc = datetime.fromtimestamp(timestamp).replace(tzinfo=tz.UTC)
+        local = tz.convert(utc, zone)
+        return f"{local.hour:02d}:{local.minute:02d}"
     local = time.localtime(timestamp + offset_seconds)
     return f"{local.tm_hour:02d}:{local.tm_min:02d}"
 
@@ -113,7 +119,15 @@ def run():
         print("Set CIRCUITPY_WIFI_SSID and CIRCUITPY_WIFI_PASSWORD in settings.toml.")
         show_status("Set Wi-Fi in settings.toml", 1)
         return
-    offset_seconds = int(os.getenv("UTC_OFFSET_MINUTES", "0")) * 60
+    zone_name = os.getenv("TZ")
+    zone = tz.gettz(zone_name) if zone_name else None
+    if zone_name and zone is None:
+        print("Unknown time zone in settings.toml:", zone_name)
+        show_status("Check TZ in settings.toml", 1)
+        return
+    if zone is not None:
+        print("Time zone:", zone_name)
+    offset_seconds = 0 if zone is not None else int(os.getenv("UTC_OFFSET_MINUTES", "0")) * 60
 
     if not sync_clock(ssid, password):
         show_status("Waiting for network time", 2)
@@ -146,8 +160,8 @@ def run():
             brewed.hidden = brewed_at is None
             footer.hidden = False
             if brewed_at is not None:
-                brew_time.text = format_time(brewed_at, offset_seconds)
-            current_time.text = "now: " + format_time(now, offset_seconds)
+                brew_time.text = format_time(brewed_at, zone, offset_seconds)
+            current_time.text = "now: " + format_time(now, zone, offset_seconds)
             display.refresh()
             last_frame = frame
 
