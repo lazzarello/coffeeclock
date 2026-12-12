@@ -2,6 +2,8 @@
 
 Coffeeclock runs on the Adafruit MagTag 2025 Edition with the SSD1680 e-paper display and CircuitPython 10 or newer. The app in `device/code.py` syncs the clock over Wi-Fi using NTP and displays the time in 24-hour format, refreshing at each minute change.
 
+Use the [front-panel map](HARDWARE.md) to interpret light and button positions, IDs, and their aligned display columns.
+
 ## Guide a user through an app update
 
 1. Have the user turn on the MagTag and connect it with a USB-C data cable. Find the mounted `CIRCUITPY` drive and check `boot_out.txt` to confirm it belongs to the MagTag. If only `MAGTAGBOOT` appears or CircuitPython needs installing, follow the firmware setup in [README.md](README.md). Routine app updates use `CIRCUITPY`.
