@@ -1,20 +1,20 @@
 # Coffeeclock
 
-You walk up to the coffee pot. There's coffee in it, but nobody remembers when it was made.
+You walk up to the coffee pot. There's coffee in it. That's about all anyone can tell you.
 
-Coffeeclock puts the brew time on an Adafruit MagTag 2025 Edition (SSD1680), so you don't have to ask around.
+Coffeeclock puts the brew time on an Adafruit MagTag 2025 Edition (SSD1680), so you can stop asking around.
 
-- **One button when you brew.** Press **set** (leftmost button) and `PLEASE` becomes `BREWED AT` with the time and a comment about how fresh the coffee is.
-- **You get to write the freshness jokes.** The message changes as the pot gets older, then the clock goes back to the prompt when the brew expires. Press **reset** (rightmost button) to clear it sooner.
-- **A clock you don't have to set.** It syncs over Wi-Fi in the background without touching the display. Once it's synced, it keeps time even if Wi-Fi goes out.
-- **An e-paper screen that doesn't make a scene.** Freshness updates barely flash, and the MagTag goes back to deep sleep in between.
-- **A heads-up when the battery's low.** The footer warns you first. When it's time to plug in, the idle screen says `RECHARGE ME` without bumping a brew off the screen.
+- One button when you brew: Press **set** (leftmost button) and `PLEASE` becomes `BREWED AT` with the time and a freshness comment.
+- Your own freshness jokes: The comments change as the coffee gets older. The clock goes back to the prompt when the brew expires (or when you press **reset**, the rightmost button).
+- A clock you don't have to set: It syncs over Wi-Fi in the background without touching the display. After the first sync, it keeps time even if Wi-Fi goes out.
+- The e-paper barely flashes when a message changes, and the MagTag goes back to deep sleep between updates.
+- A heads-up before the battery runs out: The footer warns you first. When it's time to plug in, the idle screen says `RECHARGE ME`. If there's a brew on the screen, it stays there.
 
 ## Quickstart
 
-1. Turn on the MagTag and plug it in with a USB-C data cable. Look for `CIRCUITPY` and check `boot_out.txt` for stable CircuitPython 10 or newer. If you're not there yet, [flash CircuitPython](#connect-and-flash-circuitpython) first.
-2. Copy [settings.example.toml](settings.example.toml) to `CIRCUITPY` as `settings.toml` and fill in your Wi-Fi details. If you already have that file, keep it and [check the Wi-Fi keys](#configuration).
-3. From the project directory, with [Circup installed](#load-coffeeclock), run this with your actual mount path:
+1. Turn on the MagTag and plug it in with a USB-C data cable. You should see a `CIRCUITPY` drive with a `boot_out.txt` that says stable CircuitPython 10 or newer. If not, [flash CircuitPython](#connect-and-flash-circuitpython) first.
+2. Copy [settings.example.toml](settings.example.toml) to `CIRCUITPY` as `settings.toml` and fill in your Wi-Fi details. Already have a `settings.toml`? Keep it and [check the Wi-Fi keys](#configuration).
+3. With [Circup installed](#load-coffeeclock), run this from the project directory. Use the mount path your computer shows for `CIRCUITPY`:
 
    ```sh
    python deploy.py "<CIRCUITPY mount path>"
@@ -24,7 +24,7 @@ Coffeeclock puts the brew time on an Adafruit MagTag 2025 Edition (SSD1680), so 
 
 ## Configuration
 
-Put your `settings.toml` in the root of `CIRCUITPY`. You can edit it and reload without deploying again. Keep the file with your real Wi-Fi credentials out of Git.
+The file to edit is `settings.toml` at the root of `CIRCUITPY`. Change what you want and reload; you don't have to run the deploy script again. Keep the file with your real Wi-Fi credentials out of Git.
 
 ### Wi-Fi and time
 
@@ -44,7 +44,7 @@ TZ = "Etc/UTC"
 SYNC_INTERVAL_HOURS = 12
 ```
 
-If neither `TZ` nor `UTC_OFFSET_MINUTES` is set, the clock uses UTC. If your old settings use `CIRCUITPY_WIFI_SSID` / `CIRCUITPY_WIFI_PASSWORD`, rename them to `WIFI_SSID` / `WIFI_PASSWORD`. Otherwise CircuitPython tries to connect on every deep-sleep wake, which is exactly what we don't want.
+Leave both `TZ` and `UTC_OFFSET_MINUTES` out and you get UTC. If your old settings use `CIRCUITPY_WIFI_SSID` / `CIRCUITPY_WIFI_PASSWORD`, rename them to `WIFI_SSID` / `WIFI_PASSWORD`. CircuitPython sees those old keys and tries to get on Wi-Fi every time it wakes. We don't need to get on the network to tell you the coffee's getting old.
 
 ### Brew timer and messages
 
@@ -122,9 +122,11 @@ DISPLAY_REFRESH_MODE = "fast"
 
 ### Wake for work, not to check the time
 
-The MagTag spends the time between events in ESP32-S2 deep sleep. A button can wake it anytime; otherwise it wakes for the next brew change or NTP sync, whichever comes first. The brew time survives deep sleep, but not a full power cycle or a hardware reset.
+Most of the time, the coffee just sits there. No reason for the MagTag to stay awake watching it.
 
-After the first successful sync, the wake loop looks like this:
+We use ESP32-S2 deep sleep between events. A button can wake the MagTag anytime; otherwise it sets an alarm for the next brew change or NTP sync, whichever comes first. It keeps the brew time through deep sleep, but not through a full power cycle or a hardware reset.
+
+Here's what can wake it once the clock has synced, and what it does before going back to sleep:
 
 ```mermaid
 flowchart LR
@@ -137,11 +139,11 @@ flowchart LR
     screen --> sleep
 ```
 
-Freshness updates don't need Wi-Fi. The clock syncs at startup and then every `SYNC_INTERVAL_HOURS` (`12` by default). A background sync doesn't request a redraw, and Wi-Fi goes off as soon as the sync finishes.
+Freshness updates leave Wi-Fi off. The clock gets its time at startup and then every `SYNC_INTERVAL_HOURS` (`12` by default). When a background sync finishes, it shuts Wi-Fi off again without asking the screen to redraw.
 
 ### Flash less, clear periodically
 
-In `"fast"` mode, regular updates use the SSD1680's fast OTP monochrome mode (`board.DISPLAY.update_refresh_mode`). That keeps the flash down without skipping the full monochrome clear every 10 updates.
+A new freshness comment doesn't need a full-screen flash. In `"fast"` mode, we use the SSD1680's fast OTP monochrome mode for regular updates (`board.DISPLAY.update_refresh_mode`) and still do a full monochrome clear every 10 updates.
 
 ### Check the battery while we're up anyway
 
@@ -149,9 +151,8 @@ With the default thresholds, you'll see `battery < 20%` in the footer below 20% 
 
 ## Troubleshooting
 
-**Still looking at the old app?** Safely eject `CIRCUITPY` and press **RESET** once.
-
-**Seeing `Waiting for network time`?** Check the Wi-Fi settings and make sure the board can reach NTP servers over UDP port 123. Press either button to retry right away.
+- Old app still on screen: Safely eject `CIRCUITPY` and press **RESET** once.
+- `Waiting for network time`: Check the Wi-Fi settings and make sure the board can reach NTP servers over UDP port 123. Press either button to retry right away.
 
 ### Check the serial console
 
