@@ -31,10 +31,14 @@ jobs:
           cargo test --manifest-path firmware/Cargo.toml --locked
           python -m unittest discover -s tests
           python -m unittest discover -s firmware/tests -p 'test_*.py'
-      - name: Cross-build ESP32-S2 firmware
+      - name: Install cross-build tools
         shell: devenv shell -- bash -e {0}
         run: |
           cargo install --locked espup --version 0.19.0
           cargo install --locked ldproxy --version 0.3.5
-          espup install --std --targets esp32s2 --toolchain-version 1.100.0.0
-          bash firmware/build.sh
+      - name: Install Espressif Rust toolchain
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: devenv shell -- espup install --std --targets esp32s2 --toolchain-version 1.100.0.0
+      - name: Cross-build ESP32-S2 firmware
+        run: devenv shell -- bash firmware/build.sh
